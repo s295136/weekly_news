@@ -1,0 +1,10 @@
+{
+ "依據": "路透新聞學研究所《2026 年數位新聞報告》線上每週觸及率，排除彙整平台、地方媒體合計項與 Brut",
+ "美國": {"Fox News": ["foxnews.com"], "CNN": ["cnn.com"], "紐約時報": ["nytimes.com"]},
+ "英國": {"BBC": ["bbc.com", "bbc.co.uk"], "衛報": ["theguardian.com"], "Sky News": ["news.sky.com"]},
+ "法國": {"20 Minutes": ["20minutes.fr"], "法國世界報": ["lemonde.fr"], "TF1 Info": ["tf1info.fr"]},
+ "德國": {"tagesschau": ["tagesschau.de"], "t-online": ["t-online.de"], "n-tv": ["n-tv.de"]},
+ "義大利": {"Fanpage": ["fanpage.it"], "TgCom24": ["tgcom24.mediaset.it"], "ANSA": ["ansa.it"]},
+ "西班牙": {"國家報": ["elpais.com"], "elDiario.es": ["eldiario.es"], "西班牙世界報": ["elmundo.es"]},
+ "波蘭": {"Onet": ["onet.pl"], "WP": ["wp.pl"], "TVN24": ["tvn24.pl"]}
+}

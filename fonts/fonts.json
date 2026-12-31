@@ -1,0 +1,33 @@
+{
+ "Old Standard TT": [
+  {
+   "file": "OldStandard-Regular.woff2",
+   "style": "normal",
+   "weight": "400"
+  },
+  {
+   "file": "OldStandard-Bold.woff2",
+   "style": "normal",
+   "weight": "700"
+  },
+  {
+   "file": "OldStandard-Italic.woff2",
+   "style": "italic",
+   "weight": "400"
+  }
+ ],
+ "Noto Sans TC": [
+  {
+   "file": "NotoSansTC.woff2",
+   "style": "normal",
+   "weight": "100 900"
+  }
+ ],
+ "Noto Serif TC": [
+  {
+   "file": "NotoSerifTC.woff2",
+   "style": "normal",
+   "weight": "200 900"
+  }
+ ]
+}
