@@ -71,6 +71,10 @@ def build(date, online=False):
         full = '\n\n'.join(f'【{s["date"]}】{s["title"]}\n{s.get("detail") or s["body"]}\n' + '\n'.join('・' + o['name'] + ('（補充）' if o.get('extra') else '') + (' ' + o['url'] if o.get('url') else '') for o in s['sources']) for s in L)
         return st, full
 
+    def review(t):
+        if not t.get('review'): return '', ''
+        li = ''.join(f'<li><time>{E(a)}</time>{E(b)}</li>' for a, b in t['review'])
+        return f'<div class="rv a" style="--d:.6s"><b>回顧</b><ol>{li}</ol></div>', '\n\n事件回顧\n' + '\n'.join(f'{a} {b}' for a, b in t['review'])
     if U:
         ST = {'升級': 'r', '新增': 'r', '持續': 'k', '緩和': 'g'}
         rows = ''.join(f'<div class="ua-r a" style="--d:{.2+j*.08:.2f}s"><b>{E(x["country"])}</b><em>{E(x["type"])}</em><p>{E(x["event"])}<small>{srcs(x["sources"])}</small></p><u class="{ST[x["status"]]}">{E(x["status"])}</u></div>' for j, x in enumerate(U['rows']))
@@ -78,7 +82,8 @@ def build(date, online=False):
         add(f'<section class="slide">{hd("<i>專題</i>美國對外行動追蹤", "更新至 " + U["asof"])}{title(U["headline"])}<div class="ua">{rows}</div><p class="mc-s">{E(U["footnote"])}</p></section>', full)
         if U.get('focus'):
             st, full = stories(U['focus']['stories'])
-            add(f'<section class="slide">{hd("<i>專題</i>" + E(U["focus"]["name"]), "更新至 " + U["asof"])}<div class="st">{st}</div></section>', full)
+            rv, rn = review(U['focus'])
+            add(f'<section class="slide">{hd("<i>專題</i>" + E(U["focus"]["name"]), "更新至 " + U["asof"])}<div class="st{" sr" if rv else ""}">{st}</div>{rv}</section>', full + rn)
     for i, t in enumerate(J['topics']):
         sec = f'<i>{i+1}</i>{E(t["name"])}'
         if t['type'] == 'market':
@@ -93,7 +98,8 @@ def build(date, online=False):
             (t.get('notes') or [t['headline'] + '\n觀察：' + t['watch']])[0])
 
         st, full = stories(t['stories'])
-        add(f'<section class="slide">{hd(sec)}<div class="st">{st}</div></section>', t['notes'][1] if t.get('notes') else full)
+        rv, rn = review(t)
+        add(f'<section class="slide">{hd(sec)}<div class="st{" sr" if rv else ""}">{st}</div>{rv}</section>', (t['notes'][1] if t.get('notes') else full) + rn)
         if i == 0:
             add(oil_page(oil, hd), oil['notes'])
     x = J['next']

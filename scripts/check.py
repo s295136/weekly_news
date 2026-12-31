@@ -33,8 +33,18 @@ def sources(w, name, L, intl):
     return ok
 
 
-def story(w, s, intl):
-    lim(s['title'], 22, w + ' 新聞標題'); lim(s['body'], 88, w + ' 新聞內文')
+def review(w, t):
+    r = t.get('review')
+    if not r:
+        if date > '2026-12-27': warn.append(f'{w} 沒有 review；若事件起點早於本月，須補事件回顧')
+        return False
+    if not 2 <= len(r) <= 4: err.append(w + ' 回顧須 2 至 4 個節點')
+    for a, b in r: lim(a, 8, w + ' 回顧日期'); lim(b, {2: 48, 3: 30, 4: 22}.get(len(r), 22), w + ' 回顧')
+    return True
+
+
+def story(w, s, intl, rv=False):
+    lim(s['title'], 22, w + ' 新聞標題'); lim(s['body'], 68 if rv else 88, w + ' 新聞內文')
     if not sources(w, s['title'], s['sources'], intl) and intl: err.append(f'{w}「{s["title"]}」沒有名單內媒體')
 
 
@@ -47,14 +57,17 @@ else:
         lim(x['country'], 4.5, '專題國家'); lim(x['type'], 6, '專題類型'); lim(x['event'], 60, '專題事件 ' + x['country'])
         if x['status'] not in ('升級', '新增', '持續', '緩和'): err.append('專題狀態只能是 升級／新增／持續／緩和')
         if not sources('專題', x['country'], x['sources'], True) and not any('treasury.gov' in o.get('url', '') or 'state.gov' in o.get('url', '') for o in x['sources']): err.append('專題 ' + x['country'] + ' 沒有名單內媒體或美國官方來源')
-    for s in (U.get('focus') or {}).get('stories', []): story('專題', s, True)
+    if U.get('focus'):
+        rv = review('專題', U['focus'])
+        for s in U['focus']['stories']: story('專題', s, True, rv)
 for t in J['topics']:
     w = t['name']; lim(t['headline'], 24, w + ' 標題'); lim(t['index'], 25, w + ' 導讀')
     if t['type'] == 'market': continue
     if len(t['key']) != 3 or len(t['stories']) != 3: err.append(w + ' 須有 3 個關鍵數字與 3 則新聞')
     lim(t['watch'], 78, w + ' 觀察'); lim(t['image']['caption'], 36, w + ' 圖說')
     for k in t['key']: lim(k[0], 9, w + ' 數字'); lim(k[1], 19, w + ' 說明'); lim(k[2], 24, w + ' 補充')
-    for s in t['stories']: story(w, s, t['type'] == 'intl')
+    rv = review(w, t)
+    for s in t['stories']: story(w, s, t['type'] == 'intl', rv)
 if set(SRC) - seen: warn.append('本期沒有引用到：' + '、'.join(sorted(set(SRC) - seen)))
 o = J['oil']
 if not o['pre'] == 72.48: err.append('開戰前油價應固定為 72.48')
@@ -74,7 +87,7 @@ if '--render' in sys.argv:
         g.on('pageerror', lambda e: js.append(str(e))); g.goto((R / 'dist/index.html').as_uri()); g.wait_for_timeout(1500); n = g.evaluate('deck.n'); I = []
         for i in range(1, n + 1):
             g.evaluate(f'deck.go({i})'); g.wait_for_timeout(2300); I.append(Image.open(io.BytesIO(g.screenshot())).convert('RGB').resize((960, 540)))
-        ov = g.evaluate('''()=>[...document.querySelectorAll('.slide')].flatMap((s,i)=>[...s.querySelectorAll('h1,h2,h3,p,b,small,time,u')].filter(e=>{if(e.closest('[hidden]'))return 0;const r=e.getBoundingClientRect(),a=e.closest('article,.tk,.ua-r,.kp>div,.ix-c,.nx>div'),z=a&&a.getBoundingClientRect();return r.right>1850||r.bottom>1056||z&&(r.bottom>z.bottom+1||r.top<z.top-1)}).map(e=>(i+1)+'頁：'+e.textContent.slice(0,24)))''')
+        ov = g.evaluate('''()=>[...document.querySelectorAll('.slide')].flatMap((s,i)=>[...s.querySelectorAll('h1,h2,h3,p,b,small,time,u,li')].filter(e=>{if(e.closest('[hidden]'))return 0;const r=e.getBoundingClientRect(),a=e.closest('article,.rv,.tk,.ua-r,.kp>div,.ix-c,.nx>div'),z=a&&a.getBoundingClientRect();return r.right>1850||r.bottom>1056||z&&(r.bottom>z.bottom+1||r.top<z.top-1)}).map(e=>(i+1)+'頁：'+e.textContent.slice(0,24)))''')
         for k in range(0, n, 6):
             im = Image.new('RGB', (1930, 1650), 'white')
             for j, x in enumerate(I[k:k + 6]): im.paste(x, (j % 2 * 970, j // 2 * 550))
