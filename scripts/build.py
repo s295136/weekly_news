@@ -84,7 +84,7 @@ def build(date, online=False):
     h = (R / 'shell.html').read_text()
     nt = '[\n' + ',\n'.join(json.dumps(v, ensure_ascii=False).replace('<', '\\u003c') for v in notes) + '\n]'
     h = h.replace('%%TITLE%%', f'{P} {dot}').replace('%%SLIDES%%', '\n'.join(pages)).replace('%%NOTES%%', nt)
-    h, rep = embed(h, common=True)
+    h, rep = embed(h)
     if rep['missing_chars']:
         print('缺字：', rep['missing_chars'])
     d = R / 'dist'; d.mkdir(exist_ok=True)
