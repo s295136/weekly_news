@@ -39,12 +39,17 @@ def build(date, online=False):
 
     def add(s, n):
         pages.append(s); notes.append(n)
-    # 先算每個議題的起始頁：封面 1、導讀 2；第一個議題後面接油價頁
+    # 先算起始頁：封面 1、導讀 2、專題 3 起；第一個議題後面接油價頁
+    U = J.get('us_actions')
     n = 3
+    if U:
+        start['專題'] = 3
+        n += 2 if U.get('focus') else 1
     for i, t in enumerate(J['topics']):
         start[t['name']] = n
         n += (1 if t['type'] == 'market' else 2) + (1 if i == 0 else 0)
     T = {t['name']: t for t in J['topics']}
+    if U: T['專題'] = U
     c = J['cover']
     uri, cap, cr, pos = picture(c['photo'], online)
     cpos = '50% 100%' if c['photo']['stock'] == 'UKR_2' and not c['photo'].get('article') else pos
@@ -54,7 +59,26 @@ def build(date, online=False):
 <p class="fc-d a" style="--a:fade;--d:.3s"><b>{dot}</b>{E(c['note'])}<small>{E(cap)}<br>{E(cr)}</small></p>
 <h2 class="fc-h a" style="--d:.5s">{'<br>'.join(map(E, c['title']))}</h2><p class="fc-s a" style="--d:.75s">{'<br>'.join(map(E, c['sub']))}</p><div class="fc-l">{picks}</div></section>''', c['notes'])
     cells = ''.join(f'<a class="ix-c a" href="#{start[t["name"]]}" style="--d:{.2+i*.06:.2f}s"><i>{i+1}</i><div><b>{E(t["name"])}</b><p>{br(t["index"])}</p></div></a>' for i, t in enumerate(J['topics']))
-    add(f'<section class="slide">{hd("本期導讀")}{title("九個議題，一頁看完重點")}<div class="ix">{cells}</div></section>', '本期導讀。點選任一議題可直接跳到該版。')
+    spc = f'<a class="ix-s a" href="#3" style="--d:.15s"><i>專題</i>{E(U["index"])}</a>' if U else ''
+    add(f'<section class="slide">{hd("本期導讀")}{title("九個議題，一頁看完重點")}{spc}<div class="ix">{cells}</div></section>', '本期導讀。點選任一議題可直接跳到該版。')
+    def srcs(s):
+        one = lambda o: f'<a href="{E(o["url"])}" target="_blank" rel="noopener">{E(o["name"])}</a>' if o.get('url') else E(o['name'])
+        a = [one(o) for o in s if not o.get('extra')]; b = [one(o) for o in s if o.get('extra')]
+        return ('來源：' if a else '') + '、'.join(a) + (('；' if a else '') + '補充：' + '、'.join(b) if b else '')
+
+    def stories(L):
+        st = ''.join(f'<article class="a" style="--d:{.2+j*.12:.2f}s"><time>{E(s["date"])}</time><h3>{br(s["title"])}</h3><p>{E(s["body"])}</p><small>{srcs(s["sources"])}</small></article>' for j, s in enumerate(L))
+        full = '\n\n'.join(f'【{s["date"]}】{s["title"]}\n{s.get("detail") or s["body"]}\n' + '\n'.join('・' + o['name'] + ('（補充）' if o.get('extra') else '') + (' ' + o['url'] if o.get('url') else '') for o in s['sources']) for s in L)
+        return st, full
+
+    if U:
+        ST = {'升級': 'r', '新增': 'r', '持續': 'k', '緩和': 'g'}
+        rows = ''.join(f'<div class="ua-r a" style="--d:{.2+j*.08:.2f}s"><b>{E(x["country"])}</b><em>{E(x["type"])}</em><p>{E(x["event"])}<small>{srcs(x["sources"])}</small></p><u class="{ST[x["status"]]}">{E(x["status"])}</u></div>' for j, x in enumerate(U['rows']))
+        full = U['headline'] + '\n' + '\n'.join(f'【{x["country"]}｜{x["type"]}｜{x["status"]}】{x["event"]}\n' + '\n'.join('・' + o['name'] + ' ' + o.get('url', '') for o in x['sources']) for x in U['rows']) + '\n' + U['footnote'] + '\n' + U.get('detail', '')
+        add(f'<section class="slide">{hd("<i>專題</i>美國對外行動追蹤", "更新至 " + U["asof"])}{title(U["headline"])}<div class="ua">{rows}</div><p class="mc-s">{E(U["footnote"])}</p></section>', full)
+        if U.get('focus'):
+            st, full = stories(U['focus']['stories'])
+            add(f'<section class="slide">{hd("<i>專題</i>" + E(U["focus"]["name"]), "更新至 " + U["asof"])}<div class="st">{st}</div></section>', full)
     for i, t in enumerate(J['topics']):
         sec = f'<i>{i+1}</i>{E(t["name"])}'
         if t['type'] == 'market':
@@ -68,12 +92,7 @@ def build(date, online=False):
         add(f'''<section class="slide">{hd(sec)}{title(t['headline'])}<figure class="fig ph a" style="--a:wipe;--ad:1s;--d:.2s"><img src="{uri}" alt="{E(cap)}" style="object-position:{pos}"></figure><p class="ph-c">{E(cap)}<span>{E(cr)}</span></p>{keys(t['key'])}<div class="tk a" style="--d:.7s"><b>觀察</b><p>{E(t['watch'])}</p></div></section>''',
             (t.get('notes') or [t['headline'] + '\n觀察：' + t['watch']])[0])
 
-        def srcs(s):
-            one = lambda o: f'<a href="{E(o["url"])}" target="_blank" rel="noopener">{E(o["name"])}</a>' if o.get('url') else E(o['name'])
-            a = [one(o) for o in s if not o.get('extra')]; b = [one(o) for o in s if o.get('extra')]
-            return '來源：' + '、'.join(a) + (('；' if a else '') + '補充：' + '、'.join(b) if b else '')
-        st = ''.join(f'<article class="a" style="--d:{.2+j*.12:.2f}s"><time>{E(s["date"])}</time><h3>{br(s["title"])}</h3><p>{E(s["body"])}</p><small>{srcs(s["sources"])}</small></article>' for j, s in enumerate(t['stories']))
-        full = '\n\n'.join(f'【{s["date"]}】{s["title"]}\n{s.get("detail") or s["body"]}\n' + '\n'.join('・' + o['name'] + ('（補充）' if o.get('extra') else '') + (' ' + o['url'] if o.get('url') else '') for o in s['sources']) for s in t['stories'])
+        st, full = stories(t['stories'])
         add(f'<section class="slide">{hd(sec)}<div class="st">{st}</div></section>', t['notes'][1] if t.get('notes') else full)
         if i == 0:
             add(oil_page(oil, hd), oil['notes'])

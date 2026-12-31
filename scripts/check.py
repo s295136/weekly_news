@@ -18,25 +18,43 @@ def lim(x, n, w):
 
 names = ['中東', '美國總經', '美中關係', '俄烏戰爭', '印太安全', '對台軍售', '全球市值', '台灣股市', '台灣房市']
 if [t['name'] for t in J['topics']] != names: err.append('議題名稱或順序不符')
+def sources(w, name, L, intl):
+    global urls
+    ok = False
+    for o in L:
+        hit = [(c, d) for c, v in SRC.items() for n, d in v.items() if n == o['name'].split('（')[0]]
+        if hit: seen.add(hit[0][0])
+        if not o.get('url'):
+            (warn if date == '2026-12-27' else err).append(f'{w}「{name}」{o["name"]} 缺網址'); ok = ok or bool(hit); continue
+        urls += 1; host = urlparse(o['url']).netloc
+        if hit and not any(host == d or host.endswith('.' + d) for d in hit[0][1] + ['yahoo.com']): err.append(f'{w} 網址與媒體不符：{o["name"]} {host}')
+        if intl and not hit and not o.get('extra'): err.append(f'{w} {o["name"]} 不在七國名單，須標 extra')
+        ok = ok or bool(hit)
+    return ok
+
+
+def story(w, s, intl):
+    lim(s['title'], 22, w + ' 新聞標題'); lim(s['body'], 88, w + ' 新聞內文')
+    if not sources(w, s['title'], s['sources'], intl) and intl: err.append(f'{w}「{s["title"]}」沒有名單內媒體')
+
+
+U = J.get('us_actions')
+if not U: err.append('缺少專題 us_actions（美國對外行動追蹤）')
+else:
+    lim(U['headline'], 24, '專題標題'); lim(U['index'], 17, '專題導讀'); lim(U['footnote'], 76, '專題註解')
+    if not 3 <= len(U['rows']) <= 5: err.append('專題須 3 至 5 國')
+    for x in U['rows']:
+        lim(x['country'], 4.5, '專題國家'); lim(x['type'], 6, '專題類型'); lim(x['event'], 60, '專題事件 ' + x['country'])
+        if x['status'] not in ('升級', '新增', '持續', '緩和'): err.append('專題狀態只能是 升級／新增／持續／緩和')
+        if not sources('專題', x['country'], x['sources'], True) and not any('treasury.gov' in o.get('url', '') or 'state.gov' in o.get('url', '') for o in x['sources']): err.append('專題 ' + x['country'] + ' 沒有名單內媒體或美國官方來源')
+    for s in (U.get('focus') or {}).get('stories', []): story('專題', s, True)
 for t in J['topics']:
     w = t['name']; lim(t['headline'], 24, w + ' 標題'); lim(t['index'], 25, w + ' 導讀')
     if t['type'] == 'market': continue
     if len(t['key']) != 3 or len(t['stories']) != 3: err.append(w + ' 須有 3 個關鍵數字與 3 則新聞')
     lim(t['watch'], 78, w + ' 觀察'); lim(t['image']['caption'], 36, w + ' 圖說')
     for k in t['key']: lim(k[0], 9, w + ' 數字'); lim(k[1], 19, w + ' 說明'); lim(k[2], 24, w + ' 補充')
-    for s in t['stories']:
-        lim(s['title'], 22, w + ' 新聞標題'); lim(s['body'], 88, w + ' 新聞內文')
-        ok = False
-        for o in s['sources']:
-            hit = [(c, d) for c, v in SRC.items() for n, d in v.items() if n == o['name'].split('（')[0]]
-            if hit: seen.add(hit[0][0])
-            if not o.get('url'):
-                (warn if date == '2026-12-27' else err).append(f'{w}「{s["title"]}」{o["name"]} 缺網址'); ok = ok or bool(hit); continue
-            urls += 1; host = urlparse(o['url']).netloc
-            if hit and not any(host == d or host.endswith('.' + d) for d in hit[0][1] + ['yahoo.com']): err.append(f'{w} 網址與媒體不符：{o["name"]} {host}')
-            if t['type'] == 'intl' and not hit and not o.get('extra'): err.append(f'{w} {o["name"]} 不在七國名單，須標 extra')
-            ok = ok or bool(hit)
-        if t['type'] == 'intl' and not ok: err.append(f'{w}「{s["title"]}」沒有名單內媒體')
+    for s in t['stories']: story(w, s, t['type'] == 'intl')
 if set(SRC) - seen: warn.append('本期沒有引用到：' + '、'.join(sorted(set(SRC) - seen)))
 o = J['oil']
 if not o['pre'] == 72.48: err.append('開戰前油價應固定為 72.48')
@@ -56,7 +74,7 @@ if '--render' in sys.argv:
         g.on('pageerror', lambda e: js.append(str(e))); g.goto((R / 'dist/index.html').as_uri()); g.wait_for_timeout(1500); n = g.evaluate('deck.n'); I = []
         for i in range(1, n + 1):
             g.evaluate(f'deck.go({i})'); g.wait_for_timeout(2300); I.append(Image.open(io.BytesIO(g.screenshot())).convert('RGB').resize((960, 540)))
-        ov = g.evaluate('''()=>[...document.querySelectorAll('.slide')].flatMap((s,i)=>[...s.querySelectorAll('h1,h2,h3,p,b,small,time,u')].filter(e=>{if(e.closest('[hidden]'))return 0;const r=e.getBoundingClientRect(),a=e.closest('article,.tk,.kp>div,.ix-c,.nx>div'),z=a&&a.getBoundingClientRect();return r.right>1850||r.bottom>1056||z&&(r.bottom>z.bottom+1||r.top<z.top-1)}).map(e=>(i+1)+'頁：'+e.textContent.slice(0,24)))''')
+        ov = g.evaluate('''()=>[...document.querySelectorAll('.slide')].flatMap((s,i)=>[...s.querySelectorAll('h1,h2,h3,p,b,small,time,u')].filter(e=>{if(e.closest('[hidden]'))return 0;const r=e.getBoundingClientRect(),a=e.closest('article,.tk,.ua-r,.kp>div,.ix-c,.nx>div'),z=a&&a.getBoundingClientRect();return r.right>1850||r.bottom>1056||z&&(r.bottom>z.bottom+1||r.top<z.top-1)}).map(e=>(i+1)+'頁：'+e.textContent.slice(0,24)))''')
         for k in range(0, n, 6):
             im = Image.new('RGB', (1930, 1650), 'white')
             for j, x in enumerate(I[k:k + 6]): im.paste(x, (j % 2 * 970, j // 2 * 550))
