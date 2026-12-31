@@ -43,7 +43,22 @@ def review(w, t):
     return True
 
 
+def fresh(w, s):
+    """國際新聞必須是出刊前 7 天內的新進展。"""
+    if date <= '2026-12-27': return
+    import datetime as dt
+    d = dt.date.fromisoformat(date)
+    m = re.findall(r'(\d{1,2})/(\d{1,2})', s['date'])
+    if not m: err.append(f'{w}「{s["title"]}」日期須寫到日：{s["date"]}'); return
+    mo, da = map(int, m[-1])
+    tail = re.search(r'[–-](\d{1,2})$', s['date'])
+    if tail: da = int(tail[1]) if '/' not in s['date'].split('–')[-1] else da
+    e = dt.date(d.year - (mo > d.month + 6), mo, da)
+    if not 0 <= (d - e).days <= 7: err.append(f'{w}「{s["title"]}」不是本週新增（{s["date"]}）')
+
+
 def story(w, s, intl, rv=False):
+    if intl: fresh(w, s)
     lim(s['title'], 22, w + ' 新聞標題'); lim(s['body'], 68 if rv else 88, w + ' 新聞內文')
     if not sources(w, s['title'], s['sources'], intl) and intl: err.append(f'{w}「{s["title"]}」沒有名單內媒體')
 
